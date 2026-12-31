@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050b18"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com">
+<title>ALEXA • Manju</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#030712;color:#eef7ff;font:15px/1.5 system-ui,sans-serif;--a:#6ceaff;--dim:#99adc9}
+#shell{max-width:510px;margin:auto;background:radial-gradient(ellipse at 50% 35%,#09204a 0,transparent 48%),linear-gradient(#081328,#050b17);height:100vh;height:100dvh;display:flex;flex-direction:column;position:relative}
+header,nav,.row,form,.box,.entry{display:flex;align-items:center;gap:10px}header,nav,.between{justify-content:space-between}
+header{padding:20px 21px 8px;letter-spacing:5px;font-size:19px;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #223c5a;background:#101e34;border-radius:16px;padding:12px;min-width:0}
+button{cursor:pointer;min-height:44px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:8px}button:active{transform:scale(.97)}button:hover{border-color:#4caccf}
+svg{width:21px;height:21px;flex:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#mode{font-size:12px;color:var(--a);padding:6px 12px;border-radius:25px;min-height:34px;background:#0b253d;border-color:#164768}
+#mode:before{content:'';width:6px;height:6px;background:currentColor;box-shadow:0 0 8px;border-radius:50%}
+main{overflow:auto;padding:10px 21px 24px;flex:1;scrollbar-width:thin}
+nav{padding:8px 13px 12px;background:#081121;border-top:1px solid #182b43}
+nav button,.bare{background:transparent;border:0;color:var(--dim);padding:6px}
+nav button{font-size:11px;flex-direction:column;gap:5px;flex:1}
+.active,h1 span,.bare:hover,.accent,.box svg,.grid svg,header svg{color:var(--a)}.active svg{filter:drop-shadow(0 0 7px #0cdcff)}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,7vw,33px);letter-spacing:-1px;font-weight:600}h2{font-size:16px;margin:18px 0 10px}p,small{color:var(--dim);font-size:13px}small{display:block}
+.center{text-align:center}.hero{display:block;margin:0 auto;background:none;padding:0;border:0;width:min(100%,33vh,300px);aspect-ratio:1}canvas{width:100%;height:100%;display:block}
+#dock{padding:8px 20px 14px}form,.box,.entry,.bubble{background:#0c192dea;border:1px solid #203856;border-radius:19px;padding:13px;margin-top:10px}
+form{margin:0;padding:6px;gap:3px;border-color:#285374}
+input,textarea,select{width:100%;margin:8px 0}form input{background:none;border:0;flex:1;margin:0;padding:9px;font-size:16px}::placeholder{color:#849ab9}
+.primary{background:linear-gradient(110deg,#80f3ff,#4fbcff);color:#041428;border:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid button{justify-content:start;background:linear-gradient(120deg,#10243d,#0b172c);font-size:14px;min-height:57px}
+.box,.entry,.bubble{overflow-wrap:anywhere}.box div,.entry span{flex:1}.entry.done span{text-decoration:line-through;color:var(--dim)}
+.bubble{width:90%;white-space:pre-wrap;border-bottom-left-radius:4px}.mine{margin-left:auto;background:#143d65;border-radius:19px 19px 4px 19px;width:fit-content;max-width:90%}
+#toast{position:absolute;bottom:95px;left:6%;right:6%;background:#d6f8ff;color:#06162b;padding:14px;border-radius:14px;text-align:center;z-index:5;pointer-events:none}
+[hidden]{display:none!important}.wide{width:100%}label{display:block;margin-top:14px}input[type=checkbox]{width:18px;vertical-align:middle;accent-color:cyan;height:18px}
+@media(max-height:720px){.hero{width:25vh}header{padding-top:10px}.grid button{min-height:46px}h2{margin-top:10px}}
+</style></head>
+<body><div id="shell"><header><div class="row" id="brand"></div><button id="mode" onclick="go('Settings')"></button></header>
+<main id="view"></main><div id="dock"><form id="ask"><button class="bare accent" type="button" id="mic" aria-label="Voice input" onclick="listen()"></button><input id="query" placeholder="Ask Alexa…" autocomplete="off" maxlength="4000" aria-label="Command or question"><button class="primary" aria-label="Send" id="send"></button></form></div>
+<nav></nav><div hidden id="toast" role="status"></div></div>
+<script>
+const $=id=>document.getElementById(id),view=$('view'),native=!!window.Phone;
+const paths={
+wave:'M3 10v4M7 6v12M12 2v20M17 6v12M21 10v4',
+Home:'M3 10L12 3l9 7v11h-6v-7H9v7H3Z',
+Chat:'M3 4h18v14H9l-6 4ZM8 9h8M8 13h5',
+Tools:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+Planner:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 15l3 3 5-5',
+Settings:'M3 6h5m4 0h9M3 12h11m4 0h3M3 18h5m4 0h9M8 4h4v4H8zM14 10h4v4h-4zM8 16h4v4H8z',
+mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 11v1a7 7 0 0 0 14 0v-1M12 19v3',
+send:'M4 12h16M13 5l7 7-7 7',light:'M5 3h14v5l-4 5v8H9v-8L5 8ZM5 8h14M12 14v2',
+alarm:'M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v5l3 1M3 6l4-4M21 6l-4-4',
+note:'M5 3h14v18H5ZM9 8h6M9 12h6M9 16h3',camera:'M2 7h5l2-3h6l2 3h5v13H2ZM8 13a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+plus:'M4 12h16M12 4v16',minus:'M4 12h16',call:'M3 4l5-1 2 5-3 2q2 5 7 7l2-3 5 2-1 5Q4 21 3 4Z'}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
+$('brand').innerHTML=icon('wave')+'ALEXA'
+for(let k of ['mic','send'])$(k).innerHTML=icon(k)
+const pages=['Home','Chat','Tools','Planner','Settings']
+let data={tasks:[],notes:[],lang:'en-IN',speak:false},page='',key='',chat=[],busy=false,timeout,animation
+try{Object.assign(data,JSON.parse(localStorage.alexa||'{}'))}catch{}
+function save(){try{localStorage.alexa=JSON.stringify(data)}catch{notice('Storage unavailable. Changes only last this session.')}}
+function notice(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timeout);timeout=setTimeout(()=>$('toast').hidden=true,3500)}
+function btn(i,label,act){return '<button onclick="'+act+'">'+icon(i)+label+'</button>'}
+function go(p){
+ cancelAnimationFrame(animation);page=p;view.scrollTop=0
+ $('mode').textContent=key?'Hybrid':'Offline'
+ $('dock').hidden=!['Home','Chat'].includes(p)
+ document.querySelector('nav').innerHTML=pages.map(x=>'<button class="'+(x===p?'active':'')+'" onclick="go(\''+x+'\')">'+icon(x)+x+'</button>').join('')
+ if(p==='Home'){
+ view.innerHTML=`<div class="center"><h1>Hello, <span>Manju</span></h1><p>How can I help you today?</p>
+ <button class="hero" onclick="listen()" aria-label="Tap to speak"><canvas id="orb" width="640" height="640"></canvas></button>
+ <div class="accent">Tap to speak</div></div>
+ <h2>Quick actions</h2><div class="grid">
+ ${btn('alarm','Set alarm',"go('Alarm')")}${btn('light','Flashlight',"phone('torch','toggle')")}
+ ${btn('note','Memory',"go('Memory')")}${btn('Tools','Open app',"go('Tools')")}</div>
+ <button class="box wide" onclick="go('Planner')">${icon('Planner')}<div style="text-align:left">My day<small id="next"></small></div>›</button>`
+ $('next').textContent=data.tasks.find(t=>!t.done)?.text||'Add a task to your planner'
+ draw()
+ }else if(p==='Chat'){
+ view.innerHTML='<div class="row between"><h1>Chat</h1><button class="bare" onclick="chat=[];go(\'Chat\')">Clear</button></div><p>'+(key?'Only questions you approve go to Gemini.':'Local commands · Enable online AI in Settings')+'</p>'
+ for(let [who,t] of chat.length?chat:[[0,'Try “remember my exam is Friday”, “time” or “25 × 4”. Type “help” for more.']]){
+ let b=document.createElement('div');b.className='bubble '+(who?'mine':'');b.textContent=t;view.append(b)}
+ if(busy)view.insertAdjacentHTML('beforeend','<p>Waiting for Gemini…</p>')
+ view.scrollTop=view.scrollHeight
+ }else if(p==='Tools'){
+ view.innerHTML=`<h1>Phone tools</h1><p>${native?'Actions use your Android apps.':'Phone controls require the Android build.'}</p>
+ <h2>Launch an app</h2><form onsubmit="event.preventDefault();phone('open',this.elements[0].value.trim())"><input required placeholder="WhatsApp"><button>Open</button></form>
+ <h2>Device</h2><div class="grid">${[['camera','Camera','camera'],['light','Flashlight','torch','toggle'],['plus','Volume up','volume','up'],['minus','Volume down','volume','down'],['call','Dialler','call'],['Settings','Settings','settings']].map(([i,l,k,v=''])=>btn(i,l,"phone('"+k+"','"+v+"')")).join('')}
+ ${btn('alarm','Alarm / timer',"go('Alarm')")}${btn('note','Memory',"go('Memory')")}</div><h2>Voice commands</h2><p>Try “open YouTube”, “flashlight on”, “volume down” or “set alarm for 6 AM”.</p>`
+ }else if(p==='Alarm'){
+ view.innerHTML=`<h1>Alarm & timer</h1><p>Review and save in your Android Clock app.</p><label>Time<input id="at" type="time" value="06:00"></label><input placeholder="Alarm label" id="label" maxlength="80"><button class="primary wide" onclick="if($('at').value)phone('alarm',$('at').value+'|'+$('label').value)">Open alarm</button><h2>Timer in minutes</h2><form onsubmit="event.preventDefault();phone('timer',String(this.elements[0].value*60))"><input type="number" min="1" max="1440" required value="10"><button>Open timer</button></form>`
+ }else if(p==='Planner'||p==='Memory')list(p==='Planner'?'tasks':'notes')
+ else settings()
+}
+function list(type){
+ const task=type==='tasks',items=data[type]
+ view.innerHTML=`<h1>${page}</h1><p>${task?'Tasks stay on this device. Use an alarm for alerts.':'Personal notes saved on this device.'}</p>
+ <form style="margin-top:20px"><input required maxlength="1000" placeholder="${task?'New task':'Remember something'}"><button class="primary">Add</button></form>
+ <h2>${task?'My tasks':'Saved notes'} · ${items.length}</h2>`
+ view.querySelector('form').onsubmit=e=>{e.preventDefault();let text=e.target.elements[0].value.trim();if(text){items.unshift({text});save();go(page)}}
+ items.forEach((item,i)=>{
+ let row=document.createElement('div');row.className='entry '+(item.done?'done':'')
+ row.innerHTML=(task?'<input type="checkbox" aria-label="Completed">':'')+'<span></span><button class="bare" aria-label="Delete">×</button>'
+ row.querySelector('span').textContent=item.text
+ if(task){row.firstChild.checked=!!item.done;row.firstChild.onchange=()=>{item.done=!item.done;save();go(page)}}
+ row.lastChild.onclick=()=>{if(confirm('Delete this item?')){items.splice(i,1);save();go(page)}}
+ view.append(row)})
+ view.insertAdjacentHTML('beforeend',task?`<button class="box wide" onclick="go('Alarm')">Set an alarm</button><button class="box wide" onclick="go('Memory')">Personal memory</button>`:`<button class="box wide" onclick="go('Planner')">My planner</button>`)
+}
+function wake(action){
+ if(action==="start"&&!confirm("Listen locally for Alexa even with the screen off? Anyone nearby can activate it. This uses battery. Stop from the notification or Settings."))return
+ phone(action)
+}
+function settings(){
+ view.innerHTML='<h1>Settings</h1><p>Manju · Personal assistant</p><h2>Voice</h2><select id="lang" aria-label="Speech language"><option value="en-IN">English (India)</option><option value="kn-IN">ಕನ್ನಡ</option><option value="hi-IN">हिन्दी</option></select><label><input type="checkbox" id="read"> Speak replies</label><p>Local commands use English. Speech services may process audio online. Availability depends on your device.</p><h2>Online AI · Gemini</h2><p>Use a key from a free-tier project without billing. Your key stays in memory for this session. Google receives only questions you approve and may use free-tier content to improve products. Avoid private details.</p>'+(key?'<button class="box wide" onclick="disableAI()">Disable and forget key</button>':'<input id="secret" type="password" autocomplete="off" placeholder="Gemini API key"><button class="primary wide" id="enable">Enable for this session</button>')+'<h2>Local data</h2><p>Notes and tasks are stored locally. Chat clears when the page reloads.</p><button class="box wide" id="erase">Clear notes, tasks and chat</button>'
+ if(native)view.querySelector("h2").insertAdjacentHTML("beforebegin",`<h2>Hands-free · English</h2><p>Start here, then say “Alexa” and pause. Wait for the reply, then ask for the time, date or volume. Other requests need review. Anyone can activate this. Listening uses battery.</p><div class="grid" style="margin-top:10px"><button class="primary" onclick="wake('start')">Start listening</button><button onclick="wake('end')">Stop</button></div><small>Check the ongoing notification for status. Say “Alexa”, then “stop listening” to turn it off.</small>`)
+ $('lang').value=data.lang;$('lang').onchange=e=>{data.lang=e.target.value;save()}
+ $('read').checked=data.speak;$('read').onchange=e=>{data.speak=e.target.checked;save();if(!data.speak){if(native)Phone.action('stop','');else window.speechSynthesis?.cancel()}}
+ if(!key)$('enable').onclick=()=>{key=$('secret').value.trim();if(key)go('Settings');else notice('Enter your key first')}
+ $('erase').onclick=()=>{if(confirm('Permanently clear all notes, tasks and chat?')){controller?.abort();data.notes=[];data.tasks=[];chat=[];save();notice('Cleared')}}
+}
+let controller
+function disableAI(){key='';controller?.abort();go('Settings')}
+function phone(k,v=''){
+ if(!native)return notice('This control needs the Android app.')
+ Phone.action(k,String(v))
+}
+function heard(t){go('Chat');$('query').value=t;notice('Review your words and tap Send.')}
+function listen(){
+ if(native)return phone('voice',data.lang)
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+ if(!Speech)return notice('Voice unavailable. Type your command below.')
+ const rec=new Speech();rec.lang=data.lang;rec.onresult=e=>heard(e.results[0][0].transcript)
+ rec.onerror=()=>notice('Voice unavailable. Check microphone access or type instead.')
+ try{rec.start();notice('Listening…')}catch{notice('Voice unavailable')}
+}
+function reply(t){
+ chat.push([0,t]);if(page==='Chat')go('Chat');else notice('Reply ready in Chat')
+ if(data.speak){
+ if(native)phone('say',data.lang+'|'+t)
+ else if(window.speechSynthesis){let s=new SpeechSynthesisUtterance(t);s.lang=data.lang;speechSynthesis.speak(s)}
+ }
+}
+async function online(t){
+ if(!key)return reply('Online AI is off. Add a free-tier Gemini key in Settings, or type “help” for offline commands.')
+ if(!confirm('Send only this question to Google Gemini?\n\n'+t))return reply('Kept offline.')
+ busy=true;go('Chat');controller=new AbortController()
+ let timer=setTimeout(()=>controller.abort(),35000),answer
+ try{
+ const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:t}]}]})})
+ if(!res.ok)answer=res.status===429?'Quota reached. Try later or use offline commands.':'Gemini unavailable ('+res.status+'). Check your key and model access.'
+ else answer=(await res.json()).candidates?.[0]?.content?.parts?.map(p=>p.text).join('\n')||'No answer returned.'
+ }catch{answer='Request cancelled or connection unavailable.'}
+ clearTimeout(timer);busy=false;controller=null
+ if(chat.length)reply(answer);else if(page==='Chat')go('Chat')
+}
+function command(raw){
+ let t=raw.replace(/^(?:hey\s+)?alexa\b[,\s]*/i,'').replace(/[?!]$/,'').trim(),q=t.toLowerCase(),m
+ if(!q||/^(hi|hello|hey)$/.test(q))return reply('Hello, Manju! How can I help?')
+ if(q==='help')return reply('Try these commands\n• Time or date\n• 24 × 7\n• Remember buy milk\n• Show notes\n• Add task study Python\n• Show tasks\n• Open WhatsApp\n• Call 9876543210\n• Set alarm for 6:30 AM\n• Timer 10 minutes\n• Flashlight on / off\n• Volume up / down\n• Camera\n\nFor AI, type your question. Each request is separate.')
+ if(/^(what('s| is) the |what )?time( is it)?$/.test(q))return reply(new Date().toLocaleTimeString())
+ if(/^(date|today|what is the date|today's date)$/.test(q))return reply(new Date().toDateString())
+ if(m=q.match(/^(?:calculate )?(-?\d+(?:\.\d+)?)\s*([+\-x×*÷/])\s*(-?\d+(?:\.\d+)?)$/)){
+ let a=+m[1],b=+m[3],op=m[2],r=op==='+'?a+b:op==='-'?a-b:'/÷'.includes(op)?a/b:a*b
+ return reply(Number.isFinite(r)?String(+r.toPrecision(12)):'Cannot calculate that.')
+ }
+ if(m=t.match(/^(remember|note|add task|task)\s+(.+)$/i)){
+ let task=/task/i.test(m[1]);data[task?'tasks':'notes'].unshift({text:m[2]});save();return reply(task?'Added to Planner.':'Saved in Memory.')
+ }
+ if(/^(show |my )?(notes|memory|tasks|planner)$/.test(q))return go(/notes|memory/.test(q)?'Memory':'Planner')
+ let action=(k,v)=>{reply(native?'Requested on your phone.':'This action needs the Android build.');if(native)phone(k,v)}
+ if(m=q.match(/^(?:turn )?(?:flashlight|torch)(?: (on|off))?$/))return action('torch',m[1]||'toggle')
+ if(m=q.match(/^turn (on|off) (?:flashlight|torch)$/))return action('torch',m[1])
+ if(m=q.match(/^volume (up|down)$/))return action('volume',m[1])
+ if(m=q.match(/^(?:open )?(camera|settings)$/))return action(m[1])
+ if(m=t.match(/^open (.+)$/i))return action('open',m[1])
+ if(m=q.match(/^call (\+?[\d -]+)$/))return action('call',m[1])
+ if(m=q.match(/^(?:set )?(?:an )?alarm (?:for |at )?(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?$/)){
+ let h=+m[1];if(m[3]?(h<1||h>12):h>23)return reply('Check the hour.')
+ if(m[3])h=h%12+(m[3]==='pm'?12:0)
+ return action('alarm',String(h).padStart(2,'0')+':'+(m[2]||'00'))
+ }
+ if(m=q.match(/^(?:set )?(?:a )?timer (?:for )?(\d+) min(?:ute)?s?$/))return +m[1]>0&&+m[1]<=1440?action('timer',+m[1]*60):reply('Choose 1–1440 minutes.')
+ if(/^(call|alarm|timer|set (an? )?(alarm|timer)|remember|task|add task)\b/.test(q))return reply('Check the command format. Type “help” for examples.')
+ online(t)
+}
+$('ask').onsubmit=e=>{e.preventDefault();let t=$('query').value.trim();if(!t)return;if(busy)return notice('Wait for the current answer.');$('query').value='';chat.push([1,t]);go('Chat');command(t)}
+function draw(){
+ const c=$('orb').getContext('2d'),pi=Math.PI*2
+ c.translate(320,320)
+ function frame(ms){
+ let t=ms/1500;c.clearRect(-320,-320,640,640)
+ let g=c.createRadialGradient(0,0,0,0,0,320)
+ ;['#184998','#091e54','#064696','#0c89fb40','#0044ff00'].forEach((x,i)=>g.addColorStop(i/4,x))
+ c.fillStyle=g;c.fillRect(-320,-320,640,640)
+ c.globalCompositeOperation='lighter'
+ for(let j=0;j<38;j++){
+ c.beginPath()
+ for(let i=0;i<=240;i++){
+ let a=pi*i/240,r=192+23*Math.sin(3*a+t+j*.09)+13*Math.cos(5*a-2*t+j*.14)+j*.65
+ c.lineTo(r*Math.cos(a),r*Math.sin(a))}
+ c.strokeStyle=j<19?'#057ddd50':'#334bfd55';c.lineWidth=1.6;c.stroke()}
+ c.setLineDash([2,9]);c.strokeStyle='#5adeffa0';c.beginPath();c.arc(0,0,266,0,pi);c.stroke();c.setLineDash([])
+ c.shadowBlur=20;c.shadowColor='#00eaff';c.strokeStyle='#69eaff';c.lineCap='round';c.lineWidth=10
+ for(let j=-6;j<=6;j++){
+ let h=(7-Math.abs(j))*(7+5*Math.cos(j*1.6+t*3));c.beginPath();c.moveTo(j*18,-h);c.lineTo(j*18,h);c.stroke()}
+ c.shadowBlur=0;c.globalCompositeOperation='source-over'
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)animation=requestAnimationFrame(frame)
+ }
+ frame(0)
+}
+window.backHome=()=>{if(page==='Home')return false;go('Home');return true}
+go('Home')
+</script></body></html>
