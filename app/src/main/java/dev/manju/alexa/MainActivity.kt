@@ -19,24 +19,6 @@ class MainActivity : Activity() {
     private var voice: TextToSpeech? = null
     private var light = false
     private var pending = "on"
-    private var speechLanguage = "en-IN"
-
-    private fun startSpeech(language: String) {
-        speechLanguage = language.ifBlank { "en-IN" }
-        if (WakeService.active) { emit("Stop hands-free mode in Settings before tapping the microphone."); return }
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 9); return
-        }
-        voice?.stop()
-        try {
-            startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, speechLanguage)
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
-                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1), 4)
-        } catch (e: ActivityNotFoundException) { emit("Speech recognition unavailable. Update the Google app and Speech Services.") }
-    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -126,7 +108,10 @@ class MainActivity : Activity() {
                             stopService(Intent(this@MainActivity,WakeService::class.java))
                             emit("Listening stopped")
                         }
-                        "voice" -> startSpeech(arg)
+                        "voice" -> if(WakeService.active) emit("Say Alexa, or stop hands-free mode first.") else startActivityForResult(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE,arg)
+                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true),4)
                         "say" -> {
                             voice?.language=Locale.forLanguageTag(arg.substringBefore('|'))
                             voice?.speak(arg.substringAfter('|').take(3500),TextToSpeech.QUEUE_FLUSH,null,"reply")
@@ -161,11 +146,6 @@ class MainActivity : Activity() {
     }
     override fun onRequestPermissionsResult(code:Int,names:Array<out String>,results:IntArray) {
         super.onRequestPermissionsResult(code,names,results)
-        if(code==9){
-            if(results.firstOrNull()==PackageManager.PERMISSION_GRANTED) startSpeech(speechLanguage)
-            else emit("Microphone permission denied. Allow it in Android Settings.")
-            return
-        }
         if(code==8){enableVoice(false);return}
         if(code==5 && results.firstOrNull()==PackageManager.PERMISSION_GRANTED) {
             try { torch(pending) } catch(e:Exception){emit("Flashlight unavailable")}
@@ -173,11 +153,7 @@ class MainActivity : Activity() {
     }
     override fun onActivityResult(code:Int,result:Int,data:Intent?) {
         super.onActivityResult(code,result,data)
-        if(code==4) {
-            val words = if(result==RESULT_OK) data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null
-            if(!words.isNullOrBlank()) emit(words,"heard")
-            else emit("No speech received. Check Google voice search, internet and the language in ALEXA Settings, then retry.")
-        }
+        if(code==4 && result==RESULT_OK) data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { emit(it,"heard") }
     }
     override fun onBackPressed() {
         web.evaluateJavascript("window.backHome && window.backHome()") { if(it!="true") finish() }
