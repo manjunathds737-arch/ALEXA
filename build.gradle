@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+}
+android {
+    namespace 'dev.manju.alexa'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dev.manju.alexa'
+        minSdk 26
+        targetSdk 35
+        versionCode 3
+        versionName "1.2"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+}
+
+dependencies {
+    implementation 'com.alphacephei:vosk-android:0.3.75'
+}
+// Package an offline English model. No download is performed by the phone.
+def modelName = 'vosk-model-small-en-us-0.15'
+def modelAssets = layout.buildDirectory.dir('generated/speechAssets')
+android.sourceSets.main.assets.srcDir(modelAssets)
+def prepareVoice = tasks.register('prepareVoice') {
+    outputs.dir(modelAssets)
+    doLast {
+        def archive = layout.buildDirectory.file(modelName + '.zip').get().asFile
+        archive.parentFile.mkdirs()
+        new URL('https://alphacephei.com/vosk/models/' + modelName + '.zip').withInputStream { stream ->
+            archive.withOutputStream { out -> out << stream }
+        }
+        project.copy {
+            from project.zipTree(archive)
+            into modelAssets.get().asFile
+            include modelName + '/**'
+        }
+        if (!new File(modelAssets.get().asFile, modelName + '/am/final.mdl').exists())
+            throw new GradleException('Missing speech model')
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn prepareVoice }
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Assets') }.configureEach { dependsOn prepareVoice }
